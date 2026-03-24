@@ -1,0 +1,1564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FCPS Part 1 Offline Simulator</title>
+    <style>
+        :root {
+            --primary: #1d4ed8;
+            --primary-hover: #1e3a8a;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --correct: #059669;
+            --incorrect: #dc2626;
+            --correct-bg: #d1fae5;
+            --incorrect-bg: #fee2e2;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            line-height: 1.6;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 800px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 25px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+
+        .header h1 {
+            color: var(--primary);
+            font-size: 1.8rem;
+            margin-bottom: 5px;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            padding: 30px;
+            margin-bottom: 20px;
+        }
+
+        .progress-bar-container {
+            width: 100%;
+            height: 8px;
+            background-color: #e2e8f0;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background-color: var(--primary);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .progress-text {
+            font-size: 0.95rem;
+            color: var(--text-muted);
+            margin-bottom: 15px;
+            font-weight: 600;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .question {
+            font-size: 1.3rem;
+            font-weight: 600;
+            margin-bottom: 25px;
+        }
+
+        .options-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .option-btn {
+            background-color: #f8fafc;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 16px 20px;
+            font-size: 1.05rem;
+            text-align: left;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            color: var(--text-main);
+            font-weight: 500;
+        }
+
+        .option-btn:hover:not(:disabled) {
+            border-color: var(--primary);
+            background-color: #eff6ff;
+        }
+
+        .option-btn:disabled {
+            cursor: default;
+        }
+
+        .option-btn.correct {
+            background-color: var(--correct-bg);
+            border-color: var(--correct);
+            color: #064e3b;
+        }
+
+        .option-btn.incorrect {
+            background-color: var(--incorrect-bg);
+            border-color: var(--incorrect);
+            color: #7f1d1d;
+        }
+
+        .explanation-box {
+            display: none;
+            margin-top: 25px;
+            padding: 20px;
+            border-radius: 8px;
+            background-color: #f0fdf4;
+            border-left: 5px solid var(--correct);
+        }
+
+        .explanation-box.show {
+            display: block;
+            animation: fadeIn 0.4s;
+        }
+
+        .explanation-title {
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: #166534;
+            font-size: 1.1rem;
+        }
+
+        .controls {
+            margin-top: 30px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .btn {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .btn:hover {
+            background-color: var(--primary-hover);
+        }
+
+        .btn:disabled {
+            background-color: #cbd5e1;
+            cursor: not-allowed;
+        }
+
+        .next-btn {
+            display: none;
+        }
+
+        .results {
+            text-align: center;
+        }
+
+        .score-display {
+            font-size: 3.5rem;
+            font-weight: bold;
+            color: var(--primary);
+            margin: 20px 0;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>FCPS Part 1 Practice Simulator</h1>
+        <p>Batch 1: Questions 1 - 50</p>
+    </div>
+
+    <div id="quiz-container" class="card">
+        <div class="progress-bar-container">
+            <div class="progress-bar" id="progress-bar"></div>
+        </div>
+        <div class="progress-text">
+            <span id="question-count">Question 1 of 50</span>
+            <span id="score-tracker">Score: 0</span>
+        </div>
+        
+        <div class="question" id="question-text">Loading question...</div>
+        
+        <div class="options-list" id="options-container"></div>
+
+        <div class="explanation-box" id="explanation-box">
+            <div class="explanation-title">Explanation:</div>
+            <div id="explanation-text"></div>
+        </div>
+
+        <div class="controls">
+            <button class="btn" id="prev-btn" onclick="prevQuestion()" disabled>Previous</button>
+            <button class="btn next-btn" id="next-btn" onclick="nextQuestion()">Next Question</button>
+        </div>
+    </div>
+
+    <div id="results-container" class="card results" style="display: none;">
+        <h2>Batch Complete!</h2>
+        <div class="score-display" id="final-score">0 / 0</div>
+        <p>Review your explanations and try again to improve your recall.</p>
+        <button class="btn" style="margin-top: 25px;" onclick="location.reload()">Restart Batch</button>
+    </div>
+</div>
+
+<script>
+    // --- QUESTION DATA ---
+    const questions = [
+        {
+            q: "1. A patient exhibits decreased social inhibition, difficulty solving problems, and reduced aggression. Which brain region is most likely affected?",
+            options: ["Prefrontal cortex", "Limbic association cortex", "Broca's area", "Premotor cortex"],
+            answer: 0,
+            explanation: "Lesions to the prefrontal cortex lead to loss of initiative, euphoric carelessness, and decreased social inhibition."
+        },
+        {
+            q: "2. A mother carries a mutation in the succinate dehydrogenase gene. What is the approximate risk of transmitting this mutation to her offspring?",
+            options: ["25%", "50%", "75%", "100%"],
+            answer: 1,
+            explanation: "SDH mutations are inherited in an autosomal dominant manner, giving a 50% chance of passing it to children."
+        },
+        {
+            q: "3. Which cells primarily mediate graft-versus-host disease following a bone marrow transplant?",
+            options: ["B lymphocytes", "CD4+ T cells", "CD8+ T cells", "NK cells"],
+            answer: 2,
+            explanation: "Graft-versus-host disease is primarily mediated by donor CD8+ T cells attacking recipient tissues."
+        },
+        {
+            q: "4. A patient develops high-grade fever, chills, and confusion after being diagnosed with E. coli bacteremia. He later collapses and is shifted to the ICU. What is the most likely complication?",
+            options: ["Cardiogenic shock", "Hypovolemic shock", "Septic shock", "Anaphylactic shock"],
+            answer: 2,
+            explanation: "Active infection (E. coli) causing systemic hypoperfusion (collapse, confusion) is the classic presentation of septic shock."
+        },
+        {
+            q: "5. Turner syndrome is best described as:",
+            options: ["Complete Monosomy of X", "Incomplete monosomy", "Trinucleotide repeat", "Complete Monosomy of Y"],
+            answer: 0,
+            explanation: "Turner syndrome is classically a complete Monosomy of the X chromosome (45, X0)."
+        },
+        {
+            q: "6. A patient underwent resection of the ileum and proximal jejunum. She now has frequent, watery stools and lost 3 kg in 6 months. What is the most likely cause?",
+            options: ["Osmotic diarrhea", "Secretory diarrhea", "Osmotic plus secretory diarrhea", "Inflammatory diarrhea"],
+            answer: 2,
+            explanation: "Jejunostomy + ileostomy resection results in a combination of Secretory + Osmotic Diarrhea."
+        },
+        {
+            q: "7. Which histological feature characterizes gastric parietal cells?",
+            options: ["Located in basal region, eosinophilic cytoplasm", "Located in surface epithelium, pale cytoplasm", "Mucus-secreting, apical nucleus", "Located in muscularis mucosa, clear cytoplasm"],
+            answer: 0,
+            explanation: "Gastric parietal cells are highly eosinophilic (stain pink), whereas chief cells are basophilic."
+        },
+        {
+            q: "8. In hypoxic hypoxia, which compensatory change increases oxygen delivery to tissues?",
+            options: ["Decreased 2,3-BPG, increased pH, increased temperature", "Increased 2,3-BPG, decreased pH, decreased temperature", "Increased 2,3-BPG, increased pH, decreased temperature", "Decreased 2,3-BPG, decreased pH, increased temperature"],
+            answer: 1,
+            explanation: "Increased 2,3-BPG, increased temperature, and decreased pH shift the oxygen-hemoglobin curve to the right, enhancing oxygen unloading to tissues."
+        },
+        {
+            q: "9. A boy presents with developmental delay, long face, and large ears. What is the most likely diagnosis?",
+            options: ["Down syndrome", "Fragile X syndrome", "Rett syndrome", "Angelman syndrome"],
+            answer: 1,
+            explanation: "Fragile X syndrome is caused by CGG repeats leading to intellectual disability, a long face, large jaw, and large everted ears."
+        },
+        {
+            q: "10. Chronic infection with Clonorchis sinensis can lead to inflammation in which organ?",
+            options: ["Pancreas", "Gallbladder", "Liver (cholangiohepatitis)", "Spleen"],
+            answer: 2,
+            explanation: "Clonorchis sinensis affects the biliary tract, leading to cholangiohepatitis and increasing the risk of cholangiocarcinoma in the liver."
+        },
+        {
+            q: "11. Uterine involution after delivery is mediated by which cellular process?",
+            options: ["Apoptosis", "Necrosis", "Lysosomal degradation", "Atrophy"],
+            answer: 3,
+            explanation: "Uterine involution is a classic example of physiologic atrophy of the myometrium post-delivery."
+        },
+        {
+            q: "12. On ultrasound, a child is found to have only a single kidney. Which condition is most likely?",
+            options: ["Renal agenesis", "Polycystic kidney disease", "Horseshoe kidney", "Ectopic kidney"],
+            answer: 0,
+            explanation: "A single kidney on ultrasound indicates unilateral renal agenesis."
+        },
+        {
+            q: "13. Histological examination of cells shows amorphous mitochondrial densities. This is characteristic of which type of injury?",
+            options: ["Reversible cell injury", "Irreversible cell injury", "Apoptosis", "Necrosis"],
+            answer: 1,
+            explanation: "Large amorphous densities in mitochondria are a hallmark of irreversible cell injury."
+        },
+        {
+            q: "14. Von Willebrand disease primarily causes a defect in:",
+            options: ["Platelet adhesion", "Platelet aggregation", "Coagulation factor IX", "Fibrin polymerization"],
+            answer: 0,
+            explanation: "vWD causes a defect in platelet adhesion due to decreased or defective von Willebrand factor, prolonging bleeding time."
+        },
+        {
+            q: "15. A 70 kg man has a drug eliminated at 5 L/hour. The plasma concentration is 25 mg/L. What is the required maintenance dose?",
+            options: ["100 mg/hr", "125 mg/hr", "150 mg/hr", "175 mg/hr"],
+            answer: 1,
+            explanation: "Maintenance dose = Clearance x Target Plasma Concentration (5 x 25 = 125 mg/hr)."
+        },
+        {
+            q: "16. The most common cause of prolonged bleeding time is:",
+            options: ["Hemophilia A", "Thrombocytopenia", "Vitamin K deficiency", "VWD"],
+            answer: 1,
+            explanation: "Thrombocytopenia (low platelet count) is the most frequent overall cause of an isolated prolonged bleeding time."
+        },
+        {
+            q: "17. A patient with heart failure and peripheral eosinophilia requires investigation. Which of the following is most useful?",
+            options: ["IL-5 measurement", "T-cell receptor gene rearrangement", "Bone marrow trephine biopsy", "Serum ferritin"],
+            answer: 2,
+            explanation: "Bone marrow trephine biopsy is the most useful to investigate the underlying cause of severe eosinophilia affecting organs."
+        },
+        {
+            q: "18. Diagnosis of a myeloproliferative disorder is best confirmed by:",
+            options: ["Bone marrow aspiration", "Bone marrow trephine biopsy", "Peripheral smear", "Serum erythropoietin"],
+            answer: 1,
+            explanation: "Trephine biopsy assesses cellularity and fibrosis, which are key in diagnosing myeloproliferative neoplasms."
+        },
+        {
+            q: "19. Decreased GnRH secretion at night is primarily mediated by:",
+            options: ["Dopamine", "Serotonin", "Melatonin", "Cortisol"],
+            answer: 2,
+            explanation: "Melatonin, secreted in darkness, modulates the hypothalamic-pituitary axis and can suppress GnRH."
+        },
+        {
+            q: "20. A patient with eosinophilia and heart failure dies from viral infection. Which lab finding would be most helpful for diagnosis?",
+            options: ["IgE level", "ANA", "ESR", "CRP"],
+            answer: 0,
+            explanation: "Elevated IgE suggests an eosinophil-mediated (allergic or parasitic) process with cardiac involvement."
+        },
+        {
+            q: "21. The lingual nerve in the submandibular triangle runs lateral to which structure?",
+            options: ["Submandibular nerve", "Hypoglossal nerve", "Lingual artery", "Facial vein"],
+            answer: 1,
+            explanation: "The lingual nerve runs lateral to the hypoglossal nerve in this region."
+        },
+        {
+            q: "22. The deep inguinal ring is located relative to the inferior epigastric vessels:",
+            options: ["Lateral", "Medial", "Posterior", "Superior"],
+            answer: 0,
+            explanation: "Indirect hernias pass through the deep inguinal ring, which is LATERAL to the inferior epigastric vessels."
+        },
+        {
+            q: "23. Pendular knee jerk is typically seen in:",
+            options: ["Upper motor neuron lesion", "Lower motor neuron lesion", "Cerebellar disease", "Peripheral neuropathy"],
+            answer: 2,
+            explanation: "Cerebellar disease causes hypotonia, leading to a pendular (swinging) reflex."
+        },
+        {
+            q: "24. Loss of pain and temperature in a limb, but touch preserved, suggests:",
+            options: ["Dorsal column lesion", "Lateral spinothalamic tract lesion", "Corticospinal tract lesion", "Spinocerebellar tract lesion"],
+            answer: 1,
+            explanation: "The lateral spinothalamic tract carries pain and temperature, whereas dorsal columns carry fine touch."
+        },
+        {
+            q: "25. Chronic lithium therapy is most likely to cause:",
+            options: ["Hyperthyroidism", "Hypothyroidism", "Diabetes mellitus", "Addison's disease"],
+            answer: 1,
+            explanation: "Lithium interferes with thyroid hormone synthesis and release, leading to hypothyroidism."
+        },
+        {
+            q: "26. Parasympathetic stimulation decreases heart rate by increasing permeability to:",
+            options: ["Sodium", "Potassium", "Calcium", "Chloride"],
+            answer: 1,
+            explanation: "Parasympathetic activation increases K+ efflux in the SA node, hyperpolarizing cells and slowing heart rate."
+        },
+        {
+            q: "27. Hyperemesis gravidarum causes which metabolic change?",
+            options: ["Metabolic alkalosis", "Metabolic acidosis", "Respiratory alkalosis", "Respiratory acidosis"],
+            answer: 0,
+            explanation: "Severe vomiting causes loss of gastric acid (HCl), leading to metabolic alkalosis."
+        },
+        {
+            q: "28. Rods are activated in darkness by:",
+            options: ["Rhodopsin activation", "Increased cGMP", "Decreased sodium influx", "Closure of calcium channels"],
+            answer: 1,
+            explanation: "In the dark, cGMP levels are high, keeping sodium channels open."
+        },
+        {
+            q: "29. Cones in bright light:",
+            options: ["Hyperpolarized, color vision", "Depolarized, color vision", "Hyperpolarized, no color vision", "Depolarized, no color vision"],
+            answer: 0,
+            explanation: "Light causes hyperpolarization of photoreceptors. Cones mediate color vision."
+        },
+        {
+            q: "30. Raynaud phenomenon is commonly associated with:",
+            options: ["Scleroderma", "Hemophilia", "Diabetes", "Hyperthyroidism"],
+            answer: 0,
+            explanation: "Secondary Raynaud syndrome is highly associated with connective tissue diseases like Scleroderma (CREST syndrome)."
+        },
+        {
+            q: "31. Sjögren syndrome most commonly occurs with:",
+            options: ["Systemic lupus erythematosus", "Rheumatoid arthritis", "Scleroderma", "Diabetes"],
+            answer: 1,
+            explanation: "Secondary Sjogren syndrome is most frequently associated with Rheumatoid Arthritis."
+        },
+        {
+            q: "32. An infant presents with dark urine and pale stools at 20 days old. Which is the most likely cause?",
+            options: ["Hemolytic disease of the newborn", "Biliary obstruction", "Physiological jaundice", "Breast milk jaundice"],
+            answer: 1,
+            explanation: "Dark urine and pale (acholic) stools indicate conjugated hyperbilirubinemia due to biliary obstruction."
+        },
+        {
+            q: "33. A patient with hyperammonemia is suspected to have a inherited defect in which enzyme of the urea cycle?",
+            options: ["Carbamoyl phosphate synthetase I", "Carbamoyl phosphate synthetase II", "Ornithine transcarbamylase", "Argininosuccinate synthetase"],
+            answer: 2,
+            explanation: "OTC deficiency is the most common urea cycle disorder causing hyperammonemia."
+        },
+        {
+            q: "34. A patient has a 3.5 cm tumor on the same side, not fixed, with suspicious regional lymph nodes. What is the most likely TNM classification for the primary tumor?",
+            options: ["T1", "T2", "T3", "T4"],
+            answer: 1,
+            explanation: "T2 tumors are generally >2 cm but <=5 cm in greatest dimension."
+        },
+        {
+            q: "35. Increased dietary fiber in the gut primarily causes:",
+            options: ["Decreased gut motility", "Increased cholesterol absorption", "Increased gut motility and decreased cholesterol absorption", "Increased bile acid reabsorption"],
+            answer: 2,
+            explanation: "Dietary fibers increase stool bulk, enhance motility, and reduce cholesterol absorption by binding bile acids."
+        },
+        {
+            q: "36. Which anesthetic is contraindicated in patients with increased intracranial pressure?",
+            options: ["Propofol", "Ketamine", "Thiopental", "Midazolam"],
+            answer: 1,
+            explanation: "Ketamine increases cerebral blood flow and intracranial pressure, so it is avoided in head injuries."
+        },
+        {
+            q: "37. Simple columnar ciliated epithelium with goblet cells is typically found in:",
+            options: ["Bronchi", "Trachea", "Alveoli", "Nasal cavity"],
+            answer: 0,
+            explanation: "Bronchi have simple columnar ciliated epithelium (trachea is pseudostratified)."
+        },
+        {
+            q: "38. Thyroid follicles are embryologically derived from:",
+            options: ["Endoderm", "Ectoderm", "Mesoderm", "Neural crest"],
+            answer: 0,
+            explanation: "The thyroid gland epithelium (follicles) develops from an endodermal invagination."
+        },
+        {
+            q: "39. Pulmonary surfactant secretion involves:",
+            options: ["Decreased DPPC production", "Production of protein and phospholipid substances", "Only lipid secretion", "Only water secretion"],
+            answer: 1,
+            explanation: "Surfactant is composed of dipalmitoyl phosphatidylcholine (DPPC) and surfactant proteins."
+        },
+        {
+            q: "40. Digoxin primarily acts on which part of the heart?",
+            options: ["AV node", "SA node", "Myocardial Na+/K+ ATPase", "Purkinje fibers"],
+            answer: 2,
+            explanation: "Digoxin inhibits the Na+/K+ ATPase pump in the myocardial cell membrane."
+        },
+        {
+            q: "41. Which tumor marker is most associated with astrocytoma?",
+            options: ["AFP", "GFAP", "CEA", "NSE"],
+            answer: 1,
+            explanation: "Glial Fibrillary Acidic Protein (GFAP) is a marker for neuroglial cells (astrocytes)."
+        },
+        {
+            q: "42. A patient tests positive on a germ tube test. Which Candida species is most likely?",
+            options: ["Candida albicans", "Candida tropicalis", "Candida glabrata", "Candida krusei"],
+            answer: 0,
+            explanation: "Candida albicans uniquely forms true germ tubes when incubated in serum."
+        },
+        {
+            q: "43. A patient with a mid-esophageal mass has a history of smoking and alcohol use. The most likely histology is:",
+            options: ["Squamous cell carcinoma", "Adenocarcinoma", "Small cell carcinoma", "Clear cell carcinoma"],
+            answer: 0,
+            explanation: "Squamous cell carcinoma occurs in the upper/mid esophagus and is strongly linked to smoking and alcohol."
+        },
+        {
+            q: "44. Gastric motility is increased primarily by:",
+            options: ["Decreased gastric volume", "Increased gastric and duodenal volume", "Sympathetic stimulation", "Fasting"],
+            answer: 1,
+            explanation: "Increased gastric and duodenal volume (distension) stimulates stretch receptors, increasing motility."
+        },
+        {
+            q: "45. Which feature is characteristic of squamous cell carcinoma histologically?",
+            options: ["Mucin production", "Keratin pearls", "Signet ring cells", "Rosettes"],
+            answer: 1,
+            explanation: "Keratin pearls and intercellular bridges are the histological hallmarks of squamous cell carcinoma."
+        },
+        {
+            q: "46. Normal cerebral oxygen flow per minute is approximately:",
+            options: ["20 mL/100 g/min", "50 mL/100 g/min", "100 mL/100 g/min", "150 mL/100 g/min"],
+            answer: 1,
+            explanation: "Normal cerebral blood flow is roughly 50 mL / 100 g of brain tissue / min."
+        },
+        {
+            q: "47. Trauma to the pterion most commonly injures which artery?",
+            options: ["Middle meningeal artery", "Superior temporal artery", "Internal carotid artery", "Anterior cerebral artery"],
+            answer: 0,
+            explanation: "The middle meningeal artery runs directly deep to the pterion; rupture causes an epidural hematoma."
+        },
+        {
+            q: "48. The most serious effect of diphtheria is on which organ?",
+            options: ["Tonsils", "Larynx", "Heart", "Kidneys"],
+            answer: 2,
+            explanation: "Diphtheria exotoxin frequently causes severe toxic myocarditis, which can be fatal."
+        },
+        {
+            q: "49. Most posterior intercostal arteries are derived from:",
+            options: ["Subclavian artery", "Thoracic aorta", "Internal thoracic artery", "Brachiocephalic artery"],
+            answer: 1,
+            explanation: "Most posterior intercostal arteries (3rd through 11th) arise directly from the descending thoracic aorta."
+        },
+        {
+            q: "50. During which phase of the uterine cycle is the endometrium secretory?",
+            options: ["Proliferative", "Secretory", "Menstrual", "Early follicular"],
+            answer: 1,
+            explanation: "The secretory phase occurs post-ovulation (days 14-28), driven by progesterone."
+        },
+        {
+            q: "51. Lymphatic drainage of the apex of the tongue is primarily to:",
+            options: ["Submandibular nodes", "Jugulo-omohyoid nodes", "Deep cervical nodes", "Submental nodes"],
+            answer: 3,
+            explanation: "The tip (apex) of the tongue drains bilaterally into the submental lymph nodes."
+        },
+        {
+            q: "52. Buttock lymphatic drainage primarily reaches:",
+            options: ["Inguinal nodes", "Axillary nodes", "Iliac nodes", "Para-aortic nodes"],
+            answer: 0,
+            explanation: "Superficial lymphatic vessels of the gluteal region drain into the superficial inguinal lymph nodes."
+        },
+        {
+            q: "53. A patient has a fracture at the jugular foramen. Which muscle is most likely spared?",
+            options: ["Stylopharyngeus", "Hyoglossus", "Palatoglossus", "Sternocleidomastoid"],
+            answer: 1,
+            explanation: "The jugular foramen transmits CN IX, X, and XI. The Hyoglossus is innervated by CN XII (Hypoglossal nerve), so it is spared."
+        },
+        {
+            q: "54. A patient has Bell's palsy with facial deviation to the left and loss of sensation on the right side. Which function is lost?",
+            options: ["Lacrimation", "Taste from posterior 1/3 of tongue", "Taste from anterior 2/3 of tongue", "Hearing"],
+            answer: 2,
+            explanation: "The chorda tympani (a branch of the facial nerve) carries taste from the anterior 2/3 of the tongue."
+        },
+        {
+            q: "55. Severe combined immunodeficiency (SCID) due to ADA deficiency primarily affects:",
+            options: ["B cells only", "T cells only", "Both B and T cells", "NK cells only"],
+            answer: 2,
+            explanation: "ADA deficiency causes accumulation of toxic metabolites that destroy both B and T lymphocytes."
+        },
+        {
+            q: "56. Low-dose aspirin inhibits:",
+            options: ["Prostacyclin (PGI2)", "Thromboxane A2", "COX-2 only", "Factor Xa"],
+            answer: 1,
+            explanation: "Low-dose aspirin irreversibly inhibits COX-1 in platelets, predominantly blocking Thromboxane A2 production."
+        },
+        {
+            q: "57. A female consumes a cake containing milk products (lactose) and sucrose. Which monosaccharides are primarily absorbed?",
+            options: ["Glucose only", "Fructose only", "Glucose and Fructose", "Glucose, Fructose, and Galactose"],
+            answer: 3,
+            explanation: "Sucrose breaks down to glucose + fructose. Lactose breaks down to glucose + galactose."
+        },
+        {
+            q: "58. A patient with a history of transfusion reactions and recurrent infections likely has:",
+            options: ["IgA deficiency", "Graft versus host disease", "SCID", "Hyper IgM syndrome"],
+            answer: 0,
+            explanation: "Selective IgA deficiency patients can form anti-IgA antibodies, leading to anaphylaxis upon receiving blood products. They also suffer from recurrent respiratory and GI infections."
+        },
+        {
+            q: "59. During football, a muscle shortening against constant load is called:",
+            options: ["Isometric", "Isotonic", "Tonic", "Clonic"],
+            answer: 1,
+            explanation: "Isotonic contraction occurs when tension remains constant while the muscle length changes (shortens)."
+        },
+        {
+            q: "60. Most common skin cancer in HIV/AIDS patients is:",
+            options: ["Kaposi sarcoma", "Hodgkin Lymphoma", "Basal cell carcinoma", "Squamous cell carcinoma"],
+            answer: 0,
+            explanation: "Kaposi sarcoma (caused by HHV-8) is an AIDS-defining illness and the most common skin tumor in this demographic."
+        },
+        {
+            q: "61. A child with a machinery-like murmur likely has:",
+            options: ["Aortic Stenosis", "Mitral Stenosis", "Mitral Valve Prolapse", "Patent Ductus Arteriosus"],
+            answer: 3,
+            explanation: "A continuous, machinery-like murmur at the left infraclavicular area is classic for PDA."
+        },
+        {
+            q: "62. Eye rotated laterally indicates lesion of which cranial nerve?",
+            options: ["Oculomotor (III)", "Trochlear (IV)", "Abducens (VI)", "Optic (II)"],
+            answer: 0,
+            explanation: "CN III palsy leaves the lateral rectus (CN VI) and superior oblique (CN IV) unopposed, pulling the eye down and out (laterally)."
+        },
+        {
+            q: "63. After observing gram-positive cocci in clusters, which test would best help identify Staphylococcus aureus?",
+            options: ["Coagulase test", "Catalase test", "Oxidase test", "PYR test"],
+            answer: 0,
+            explanation: "The coagulase test differentiates S. aureus (positive) from other Staphylococci like S. epidermidis (negative)."
+        },
+        {
+            q: "64. A child presents with hypoketotic hypoglycemia and muscle weakness. Low carnitine, normal CPT enzyme activity. The defect is in:",
+            options: ["Carnitine transport", "CPT I", "CPT II", "Beta-oxidation enzymes"],
+            answer: 0,
+            explanation: "Normal CPT enzymes but low overall carnitine points to a primary systemic carnitine transport/uptake defect."
+        },
+        {
+            q: "65. To maintain plasma drug concentration, maintenance dose is calculated using:",
+            options: ["Clearance x target plasma concentration", "Half-life x volume of distribution", "Urine output x plasma concentration", "Bioavailability x dose"],
+            answer: 0,
+            explanation: "Maintenance dose rate = Clearance x steady-state Target Concentration."
+        },
+        {
+            q: "66. Facial nerve injury proximal to chorda tympani. Which function is preserved?",
+            options: ["Taste from anterior 2/3", "Lacrimation", "Movements of upper face", "Sensation from anterior 2/3"],
+            answer: 3,
+            explanation: "General somatic sensation from the anterior 2/3 of the tongue is carried by the Trigeminal nerve (V3), not the Facial nerve."
+        },
+        {
+            q: "67. Emphysema affects physiological dead space by:",
+            options: ["Increasing it", "Decreasing it", "Causing no change", "Affecting alveolar ventilation only"],
+            answer: 0,
+            explanation: "Destruction of alveolar walls in emphysema creates large air spaces with poor capillary perfusion, increasing physiological dead space."
+        },
+        {
+            q: "68. Old woman with infection, hypotension, tachycardia, and hypoxia likely has:",
+            options: ["Cardiogenic shock", "Hypovolemic shock", "Septic shock", "Neurogenic shock"],
+            answer: 2,
+            explanation: "Infection plus hypotension/tachycardia is the classic presentation of distributive/septic shock."
+        },
+        {
+            q: "69. A 10-year-old boy with a throat infection is most likely treated with:",
+            options: ["Amoxicillin", "Paracetamol", "Ibuprofen", "Loratadine"],
+            answer: 0,
+            explanation: "Group A Strep pharyngitis is treated with penicillin or amoxicillin to prevent rheumatic fever."
+        },
+        {
+            q: "70. Tuberculin skin test reflects which type of hypersensitivity?",
+            options: ["Type I", "Type II", "Type III", "Type IV"],
+            answer: 3,
+            explanation: "The PPD/Tuberculin test is a classic example of delayed, T-cell mediated (Type IV) hypersensitivity."
+        },
+        {
+            q: "71. Allergic rhinitis is mediated primarily by which immunoglobulin?",
+            options: ["IgG", "IgA", "IgE", "IgM"],
+            answer: 2,
+            explanation: "Allergic rhinitis is a Type I hypersensitivity reaction mediated by IgE binding to mast cells."
+        },
+        {
+            q: "72. A patient presents with erythema and pain after a superficial thermal injury. Which skin layer is involved in a first-degree burn?",
+            options: ["Blood vessels", "Epidermis", "Sweat gland", "Hair bulb"],
+            answer: 1,
+            explanation: "First-degree (superficial) burns involve only the epidermis, presenting with pain and erythema."
+        },
+        {
+            q: "73. Right shoulder pain after fatty food, nausea, known gallstones. Referred pain is due to inflammation of which structure?",
+            options: ["Liver", "Pancreas", "Diaphragm", "Stomach"],
+            answer: 2,
+            explanation: "An inflamed gallbladder can irritate the adjacent diaphragm, causing referred pain to the right shoulder via the phrenic nerve."
+        },
+        {
+            q: "74. Severe epigastric pain radiating to back, elevated serum amylase. Most likely diagnosis?",
+            options: ["Acute gastritis", "Acute pancreatitis", "Peptic ulcer disease", "Acute hepatitis"],
+            answer: 1,
+            explanation: "Classic presentation and elevated amylase/lipase indicate acute pancreatitis."
+        },
+        {
+            q: "75. On Transverse cut section structure not visible at T11 but visible at T12 behind the stomach:",
+            options: ["Tail of Pancreas", "Spleen", "Aorta", "IVC"],
+            answer: 2,
+            explanation: "The descending aorta passes through the aortic hiatus of the diaphragm at the T12 level."
+        },
+        {
+            q: "76. Approach to pericardiocentesis:",
+            options: ["2nd ICS", "5th ICS mid axillary line", "5th Left ICS close to sternal angle", "Between 5th and 6th ICS"],
+            answer: 2,
+            explanation: "Standard parasternal approach is via the 5th left intercostal space immediately adjacent to the sternum."
+        },
+        {
+            q: "77. ECG showing T-wave inversion with prominent U waves is most suggestive of:",
+            options: ["Hyperkalemia", "Hypokalemia", "Hypercalcemia", "Hypocalcemia"],
+            answer: 1,
+            explanation: "Prominent U waves and flattened/inverted T waves are ECG hallmarks of hypokalemia."
+        },
+        {
+            q: "78. Thiazide diuretics primarily act on which segment of the nephron?",
+            options: ["Proximal convoluted tubule", "Thick ascending limb", "Distal convoluted tubule", "Collecting duct"],
+            answer: 2,
+            explanation: "Thiazides inhibit the Na+/Cl- cotransporter in the early distal convoluted tubule."
+        },
+        {
+            q: "79. Most water reabsorption in the nephron occurs at which site, even without ADH?",
+            options: ["Collecting duct", "Distal convoluted tubule", "Loop of Henle", "Proximal convoluted tubule"],
+            answer: 3,
+            explanation: "About 65% of water is constitutively reabsorbed in the proximal convoluted tubule regardless of ADH status."
+        },
+        {
+            q: "80. Antidiuretic hormone (ADH) secretion is increased in response to:",
+            options: ["Decreased plasma osmolarity", "Low plasma volume", "High blood pressure", "Hypernatremia only"],
+            answer: 1,
+            explanation: "ADH release is triggered by high plasma osmolarity or low plasma volume (hypovolemia)."
+        },
+        {
+            q: "81. Chest pain, sweating, ST elevation, normal troponins. Coronary vasospasm suspected. Drug?",
+            options: ["Digoxin", "Beta-blockers", "Verapamil", "Captopril"],
+            answer: 2,
+            explanation: "Prinzmetal (vasospastic) angina is treated with calcium channel blockers like verapamil or diltiazem."
+        },
+        {
+            q: "82. At what temperature does skin start to feel a burning sensation?",
+            options: ["30°C", "39°C", "40°C", "45°C"],
+            answer: 3,
+            explanation: "Tissue damage and the sensation of burning pain typically begin around 45°C."
+        },
+        {
+            q: "83. A patient with a recent organ transplant develops acute graft rejection. Which cells are primarily involved?",
+            options: ["Macrophages", "B lymphocytes", "NK cells", "T lymphocytes"],
+            answer: 3,
+            explanation: "Acute cellular rejection is primarily mediated by recipient T lymphocytes reacting to donor HLA."
+        },
+        {
+            q: "84. A patient undergoes appendectomy for acute appendicitis. What histopathological finding is most likely?",
+            options: ["Serous inflammation", "Granulation tissue", "Suppurative inflammation", "Fibrosis"],
+            answer: 2,
+            explanation: "Acute appendicitis is characterized by dense neutrophilic infiltrates (suppurative/purulent inflammation)."
+        },
+        {
+            q: "85. A hernia occurring below the inguinal ligament. What forms the posterior wall of this hernia?",
+            options: ["Conjoint tendon", "Cremasteric fascia", "Inguinal ring", "Fascia iliaca"],
+            answer: 3,
+            explanation: "A femoral hernia occurs below the inguinal ligament. Its posterior boundary is the pectineal ligament and fascia iliaca."
+        },
+        {
+            q: "86. A patient suffering from renal tumor was on chemotherapy; presented with bleeding in urine. Causative drug?",
+            options: ["Cyclophosphamide", "Cisplatin", "Bleomycin", "Methotrexate"],
+            answer: 0,
+            explanation: "Cyclophosphamide is an alkylating agent known for causing severe hemorrhagic cystitis due to its toxic metabolite, acrolein."
+        },
+        {
+            q: "87. Which aquaporin channel is present in renal collecting ducts under ADH control?",
+            options: ["Aquaporin-1", "Aquaporin-2", "Aquaporin-4", "Aquaporin-8"],
+            answer: 1,
+            explanation: "ADH triggers the insertion of Aquaporin-2 channels into the apical membrane of the collecting duct."
+        },
+        {
+            q: "88. A patient has fever, nail petechiae, conjunctival hemorrhages, and tricuspid valve involvement. Which organism is most likely?",
+            options: ["Streptococcus viridans", "Staphylococcus aureus", "Klebsiella", "Enterococcus"],
+            answer: 1,
+            explanation: "Right-sided (tricuspid) infective endocarditis is classic for IV drug users and is most often caused by S. aureus."
+        },
+        {
+            q: "89. Tyrosine is classified as which type of amino acid?",
+            options: ["Essential", "Conditionally essential", "Non-essential", "Ketogenic only"],
+            answer: 1,
+            explanation: "Tyrosine is normally synthesized from phenylalanine, making it conditionally essential if phenylalanine is deficient."
+        },
+        {
+            q: "90. Melanoma invades orbital cavity through:",
+            options: ["Optic Nerve", "Sclera", "Emissary Vein", "Retina"],
+            answer: 2,
+            explanation: "Uveal malignant melanoma frequently extends extraocularly through the emissary veins."
+        },
+        {
+            q: "91. Conjunctival epithelium is best described as:",
+            options: ["Stratified squamous non-keratinized", "Simple squamous", "Stratified columnar", "Pseudostratified ciliated"],
+            answer: 0,
+            explanation: "The conjunctiva is lined by stratified squamous non-keratinized epithelium containing goblet cells."
+        },
+        {
+            q: "92. Which of the following cannot cross the placenta?",
+            options: ["IgG", "Water", "Triglycerides", "Oxygen"],
+            answer: 2,
+            explanation: "Intact maternal triglycerides do not cross the placenta; they are broken down into free fatty acids first."
+        },
+        {
+            q: "93. Which opioid causes excitability when given with MAO inhibitors?",
+            options: ["Morphine", "Fentanyl", "Pethidine", "Codeine"],
+            answer: 2,
+            explanation: "Pethidine (Meperidine) combined with MAOIs can cause severe excitability, delirium, and serotonin syndrome."
+        },
+        {
+            q: "94. Which muscle is spared in deep radial nerve injury, preventing complete wrist drop?",
+            options: ["Extensor carpi ulnaris", "Extensor digitorum", "Brachioradialis", "Extensor carpi radialis longus"],
+            answer: 3,
+            explanation: "Extensor carpi radialis longus (ECRL) is supplied by the radial nerve proper, *before* it divides into the deep branch."
+        },
+        {
+            q: "95. Corynebacterium diphtheriae causes disease only when it:",
+            options: ["Forms spores", "Is encapsulated", "Produces exotoxin", "Is gram-negative"],
+            answer: 2,
+            explanation: "Pathogenicity depends entirely on toxigenic strains producing the diphtheria exotoxin via lysogenic conversion."
+        },
+        {
+            q: "96. Lignocaine is the drug of choice for:",
+            options: ["SVT", "Atrial fibrillation", "Ventricular tachycardia", "Heart block"],
+            answer: 2,
+            explanation: "Lidocaine (Lignocaine) is a Class IB antiarrhythmic, highly specific for ventricular arrhythmias."
+        },
+        {
+            q: "97. A child diagnosed with neuroblastoma. What is the drug of choice?",
+            options: ["Methotrexate", "Cyclophosphamide", "Vincristine", "Doxorubicin"],
+            answer: 1,
+            explanation: "Cyclophosphamide is an alkylating agent frequently used as a backbone in neuroblastoma chemotherapy regimens."
+        },
+        {
+            q: "98. Which of the following is an autosomal dominant disorder?",
+            options: ["Phenylketonuria", "Alkaptonuria", "Gaucher disease", "Marfan syndrome"],
+            answer: 3,
+            explanation: "Marfan syndrome is inherited in an autosomal dominant pattern (defect in fibrillin-1)."
+        },
+        {
+            q: "99. Drooping right eyelid, eye deviated down/out, weakness of left limbs. Where is the lesion?",
+            options: ["Medial medulla", "Lateral medulla", "Ventral midbrain", "Ventral pons"],
+            answer: 2,
+            explanation: "Weber syndrome (ventral midbrain lesion) affects the ipsilateral CN III (eye down/out) and contralateral corticospinal tract (hemiparesis)."
+        },
+        {
+            q: "100. Warfarin inhibits synthesis of:",
+            options: ["Platelet aggregation factors", "Vitamin K-dependent clotting factors", "Thrombin directly", "Fibrinolytic proteins"],
+            answer: 1,
+            explanation: "Warfarin blocks epoxide reductase, preventing gamma-carboxylation of factors II, VII, IX, and X."
+        },
+        {
+            q: "101. A patient with axillary injury presents with loss of index finger flexion and decreased sensation on the lateral palm. Which nerve is affected?",
+            options: ["Ulnar nerve", "Radial nerve", "Median nerve", "Musculocutaneous nerve"],
+            answer: 2,
+            explanation: "The median nerve supplies the flexors of the digits (including index finger) and provides sensation to the lateral palm."
+        },
+        {
+            q: "102. Difference between anaphylactic shock and hypovolemic shock:",
+            options: ["Heart rate decreases vs increases", "Cardiac output increased vs decreased", "BP increases vs decreases", "Fever present vs absent"],
+            answer: 1,
+            explanation: "In distributive shocks like anaphylaxis, cardiac output often increases to compensate for massive vasodilation, whereas in hypovolemic shock, cardiac output is decreased."
+        },
+        {
+            q: "103. Slow wave sleep is primarily regulated by:",
+            options: ["Dopamine", "Serotonin", "Acetylcholine", "Norepinephrine"],
+            answer: 1,
+            explanation: "The sleep center is the Raphe Nucleus, and the primary neurotransmitter involved in slow wave sleep is Serotonin."
+        },
+        {
+            q: "104. Blurred vision in Graves disease may be due to:",
+            options: ["Retinal detachment", "Optic nerve compression", "Cataract formation", "Glaucoma"],
+            answer: 1,
+            explanation: "Exophthalmos in Graves disease causes proptosis and swelling of extraocular muscles, which can compress the optic nerve and blur vision."
+        },
+        {
+            q: "105. A patient presents with claudication, temporal headache, visual disturbances. The most likely diagnosis is:",
+            options: ["Giant cell arteritis", "Polyarteritis nodosa", "Takayasu arteritis", "Wegener granulomatosis"],
+            answer: 0,
+            explanation: "Giant cell arteritis is a large-vessel vasculitis affecting the temporal artery, classically presenting with jaw claudication, headache, and visual symptoms."
+        },
+        {
+            q: "106. CKD patient with coarse crackles SOB should be treated in the ... with:",
+            options: ["Oxygen only", "Furosemide", "Morphine", "Antibiotics only"],
+            answer: 1,
+            explanation: "Coarse crackles and shortness of breath in a CKD patient suggest fluid overload (pulmonary edema), best managed acutely with a loop diuretic like Furosemide."
+        },
+        {
+            q: "107. The depth or prolongation of inspiration is determined by:",
+            options: ["Apneustic center", "Pneumotaxic center", "Medullary inspiratory center", "Phrenic nerve"],
+            answer: 1,
+            explanation: "The pneumotaxic center limits inspiration and regulates the respiratory rate, thereby influencing the depth of inspiration."
+        },
+        {
+            q: "108. Damage to the S2-S4 nerve roots can lead to:",
+            options: ["Urinary retention only", "Loss of knee reflex", "Fecal incontinence", "Foot drop"],
+            answer: 2,
+            explanation: "S2-S4 nerve roots supply the pudendal nerve, which innervates the external anal sphincter. Damage leads to fecal and urinary incontinence."
+        },
+        {
+            q: "109. A patient with C5 spinal cord injury develops episodic hypertension when the bladder is full. This is most likely due to:",
+            options: ["Autonomic dysreflexia", "Neurogenic shock", "Spinal shock", "Pheochromocytoma"],
+            answer: 0,
+            explanation: "Autonomic dysreflexia occurs in spinal cord injuries above T6, triggered by noxious stimuli (like a full bladder) causing massive sympathetic discharge."
+        },
+        {
+            q: "110. A patient presents with persistent headaches, visual disturbances, and swelling of the optic disc, but brain imaging is normal. This presentation is most consistent with:",
+            options: ["Bacterial meningitis", "Idiopathic intracranial hypertension (pseudotumor cerebri)", "Stroke", "Epilepsy"],
+            answer: 1,
+            explanation: "Pseudotumor cerebri presents with signs of raised intracranial pressure (papilledema, headaches) with normal neuroimaging and CSF composition."
+        },
+        {
+            q: "111. Dialysate fluid in hemodialysis commonly contains:",
+            options: ["Bicarbonate", "Lactate", "Phosphorus", "Albumin"],
+            answer: 0,
+            explanation: "Bicarbonate is used in dialysate to correct the metabolic acidosis commonly seen in renal failure patients."
+        },
+        {
+            q: "112. Management of a dog bite includes:",
+            options: ["Rabies vaccination only", "Rabies immunoglobulin (RIG/IVIG)", "Antibiotics only", "Steroids"],
+            answer: 1,
+            explanation: "Post-exposure prophylaxis for suspected rabies includes both active immunization (vaccine) and passive immunization (RIG) at the bite site."
+        },
+        {
+            q: "113. The transport maximum (Tm) refers to:",
+            options: ["Maximum glomerular filtration rate", "The threshold above which glucose appears in urine", "The point below which all of a substance is reabsorbed", "Maximum tubular secretion"],
+            answer: 2,
+            explanation: "Tm is the maximum rate at which the renal tubules can actively reabsorb a given substance (like glucose) before it spills into the urine."
+        },
+        {
+            q: "114. A low-fat diet primarily decreases:",
+            options: ["LDL", "VLDL", "Chylomicrons", "HDL"],
+            answer: 2,
+            explanation: "Chylomicrons transport exogenous (dietary) lipids. A low-fat diet directly reduces chylomicron formation in the gut."
+        },
+        {
+            q: "115. The most common cause of patent ductus arteriosus (PDA) is:",
+            options: ["Maternal diabetes", "Prematurity", "Congenital rubella", "Chromosomal anomalies"],
+            answer: 1,
+            explanation: "Prematurity is the most common cause of PDA, due to relative hypoxia and immature smooth muscle in the ductus."
+        },
+        {
+            q: "116. A female patient presents with short stature, a webbed neck, and absent ovaries. Which condition is most likely?",
+            options: ["Klinefelter syndrome", "Turner syndrome", "Noonan syndrome", "Swyer syndrome"],
+            answer: 1,
+            explanation: "These are classic phenotypic features of Turner syndrome (45, X0), which also includes streak ovaries."
+        },
+        {
+            q: "117. Which statistical test is used to compare the means of two groups?",
+            options: ["Chi-square test", "T-test", "ANOVA", "Mann-Whitney U test"],
+            answer: 1,
+            explanation: "The Student's t-test compares the means of exactly two groups. ANOVA is used for three or more groups."
+        },
+        {
+            q: "118. Secondary oocyte formation is influenced by:",
+            options: ["LH", "FSH", "Estrogen", "Progesterone"],
+            answer: 0,
+            explanation: "The LH surge triggers the completion of meiosis I in the primary oocyte, yielding the secondary oocyte just before ovulation."
+        },
+        {
+            q: "119. The property of a receptor according to the type of stimulus it responds to is called:",
+            options: ["Adaptation", "Receptive field", "Modality", "Threshold"],
+            answer: 2,
+            explanation: "Modality refers to the specific type of stimulus energy (e.g., light, sound, pressure) that a receptor is specialized to detect."
+        },
+        {
+            q: "120. Drug Y binds 100x more to albumin than Drug X. The effect on free concentration of Drug Y is:",
+            options: ["Free concentration increases significantly", "Free concentration decreases", "No change", "Drug X displacement"],
+            answer: 1,
+            explanation: "High affinity for plasma proteins like albumin means more of the drug is bound, leaving less free (active) drug in the plasma."
+        },
+        {
+            q: "121. The health belief model improves patient compliance by addressing:",
+            options: ["Only patient perceptions", "Only doctor perceptions", "Both patient and doctor perceptions", "Economic factors only"],
+            answer: 2,
+            explanation: "The model relies on aligning the perceptions of both the patient and the healthcare provider to foster better adherence to therapy."
+        },
+        {
+            q: "122. The metanephros is the embryological precursor of:",
+            options: ["Pronephros", "Mesonephros", "Definitive adult kidney structures", "Ureter only"],
+            answer: 2,
+            explanation: "The metanephros gives rise to the definitive adult kidney (renal pelvis, calyces, collecting ducts)."
+        },
+        {
+            q: "123. Head turning toward auditory stimuli involves which structure?",
+            options: ["Superior colliculus", "Inferior colliculus", "Cochlear nucleus", "Vestibular nucleus"],
+            answer: 1,
+            explanation: "The inferior colliculus processes auditory reflexes, whereas the superior colliculus processes visual reflexes."
+        },
+        {
+            q: "124. Eosinopenia is commonly caused by:",
+            options: ["Infection", "Glucocorticoids", "Allergy", "Parasitic infections"],
+            answer: 1,
+            explanation: "Corticosteroids cause eosinopenia by sequestering eosinophils in the lymph nodes and promoting their apoptosis."
+        },
+        {
+            q: "125. HBV infection is confirmed by:",
+            options: ["HBsAg", "Anti-HBc IgM", "PCR (HBV DNA)", "Liver biopsy"],
+            answer: 2,
+            explanation: "While HBsAg indicates active infection, PCR for HBV DNA definitively confirms viral replication and is used to monitor viral load."
+        },
+        {
+            q: "126. The window period of HBV infection refers to:",
+            options: ["Time after infection when HBsAg disappears but anti-HBs not yet detectable", "Time before vaccination", "Incubation period", "Chronic carrier state"],
+            answer: 0,
+            explanation: "During the window period, neither surface antigen nor surface antibody is detectable. Anti-HBc IgM is the only positive marker."
+        },
+        {
+            q: "127. An increase in muscle protein synthesis is promoted by:",
+            options: ["Cortisol", "Testosterone", "Insulin only", "GH only"],
+            answer: 1,
+            explanation: "Testosterone is a potent anabolic steroid hormone that directly stimulates muscle protein synthesis and hypertrophy."
+        },
+        {
+            q: "128. Protein metabolism: Cortisol has:",
+            options: ["Anabolic effects", "Catabolic effects", "No effect", "Only hepatic effects"],
+            answer: 1,
+            explanation: "Cortisol is generally catabolic on peripheral tissues (like muscle and skin), breaking down proteins to provide amino acids for gluconeogenesis."
+        },
+        {
+            q: "129. Long-term steroid use is likely to cause:",
+            options: ["Hypertension only", "Osteoporosis", "Hypoglycemia", "Hyperpigmentation"],
+            answer: 1,
+            explanation: "Chronic glucocorticoid therapy decreases osteoblast activity and intestinal calcium absorption, highly predisposing to osteoporosis."
+        },
+        {
+            q: "130. Lambert-Eaton myasthenic syndrome (LEMS) is most commonly associated with:",
+            options: ["Thymoma", "Small cell lung cancer (SCLC)", "Adenocarcinoma", "Melanoma"],
+            answer: 1,
+            explanation: "LEMS is a paraneoplastic syndrome predominantly associated with Small Cell Lung Cancer due to antibodies against presynaptic voltage-gated calcium channels."
+        },
+        {
+            q: "131. Gilbert syndrome usually presents as intermittent jaundice that occurs under certain conditions. Which of the following best describes its presentation?",
+            options: ["Persistent jaundice", "Jaundice triggered by stress, fasting, or hot climate", "Hemolytic anemia", "Severe liver dysfunction"],
+            answer: 1,
+            explanation: "Gilbert syndrome is a benign inherited condition causing mild unconjugated hyperbilirubinemia triggered by stress, fasting, or illness."
+        },
+        {
+            q: "132. The middle lobe of the right lung consists of:",
+            options: ["Superior and inferior segments", "Medial and lateral segments", "Apical and basal segments", "Anterior and posterior segments"],
+            answer: 1,
+            explanation: "The right middle lobe contains two bronchopulmonary segments: the medial segment and the lateral segment."
+        },
+        {
+            q: "133. A 25-year-old woman presents with sudden high-grade fever, diffuse macular rash, hypotension, and vomiting. On examination, she has erythema of palms and soles and desquamation after 1 week. She recently used a super-absorbent tampon. Organism?",
+            options: ["Streptococcus pyogenes", "Staphylococcus aureus", "Neisseria meningitidis", "Escherichia coli"],
+            answer: 1,
+            explanation: "Toxic Shock Syndrome is caused by S. aureus producing TSST-1 (a superantigen). It is classically linked to prolonged tampon use."
+        },
+        {
+            q: "134. Ondansetron acts as a:",
+            options: ["Dopamine antagonist", "5-HT3 receptor antagonist", "Muscarinic antagonist", "H1 receptor antagonist"],
+            answer: 1,
+            explanation: "Ondansetron is a potent antiemetic that blocks serotonin (5-HT3) receptors centrally in the CTZ and peripherally in the vagus nerve."
+        },
+        {
+            q: "135. Perforation of a duodenal ulcer may involve:",
+            options: ["Inferior pancreaticoduodenal artery", "Gastroduodenal artery", "Superior mesenteric artery", "Celiac trunk"],
+            answer: 1,
+            explanation: "A posterior duodenal ulcer perforation heavily endangers the gastroduodenal artery, which runs directly behind the first part of the duodenum."
+        },
+        {
+            q: "136. Subdural hematoma (SDH) involves rupture of:",
+            options: ["Middle meningeal artery", "Superior cerebral veins", "Basal vein", "Internal carotid artery"],
+            answer: 1,
+            explanation: "SDH is typically caused by tearing of the bridging veins (superior cerebral veins) that drain from the cerebral cortex into the dural sinuses."
+        },
+        {
+            q: "137. The dicrotic notch is seen on:",
+            options: ["ECG", "Arterial pressure waveform", "Venous pressure waveform", "Pulmonary artery pressure curve"],
+            answer: 1,
+            explanation: "The dicrotic notch on an arterial pressure waveform represents the brief rise in pressure associated with the closure of the aortic valve."
+        },
+        {
+            q: "138. Vomiting and dehydration leading to elevated creatinine represents:",
+            options: ["Intrinsic renal failure", "Pre-renal azotemia", "Post-renal obstruction", "Chronic kidney disease"],
+            answer: 1,
+            explanation: "Dehydration leads to reduced renal perfusion, causing pre-renal azotemia (elevated BUN and creatinine with a BUN:Cr ratio > 20:1)."
+        },
+        {
+            q: "139. Damage to the lateral hypothalamus results in:",
+            options: ["Hyperphagia", "Anorexia", "Polydipsia", "Aggression"],
+            answer: 1,
+            explanation: "The lateral nucleus is the feeding center. Damage to it destroys the desire to eat, resulting in severe anorexia and weight loss."
+        },
+        {
+            q: "140. Administration of dopamine in a patient affects prolactin levels by:",
+            options: ["Increasing prolactin secretion", "Decreasing prolactin secretion", "Having no effect on prolactin", "Increasing TSH"],
+            answer: 1,
+            explanation: "Dopamine acts as a prolactin-inhibiting factor, binding to D2 receptors on lactotrophs in the anterior pituitary to suppress prolactin release."
+        },
+        {
+            q: "141. Glucagon secretion increases during:",
+            options: ["Sleep", "Exercise", "Postprandial state", "Rest"],
+            answer: 1,
+            explanation: "Glucagon is secreted during states of hypoglycemia or increased energy demand (like exercise) to mobilize glucose via glycogenolysis and gluconeogenesis."
+        },
+        {
+            q: "142. GFR is measured by:",
+            options: ["Inulin", "Creatinine", "PAH", "Ammonia"],
+            answer: 0,
+            explanation: "Inulin is freely filtered and neither reabsorbed nor secreted, making it the gold standard for exact GFR measurement (though Creatinine is used practically)."
+        },
+        {
+            q: "143. The extrinsic coagulation pathway is activated by:",
+            options: ["Factor XII", "Tissue thromboplastin (tissue factor)", "Thrombin", "Platelet factor 3"],
+            answer: 1,
+            explanation: "Vascular injury exposes Tissue Factor (Factor III/Thromboplastin), which binds and activates Factor VII to initiate the extrinsic pathway."
+        },
+        {
+            q: "144. Anti-D immunoglobulin is preferred because:",
+            options: ["It crosses the placenta", "It does not cross the placenta", "It neutralizes IgM", "It is cheaper"],
+            answer: 1,
+            explanation: "It prevents sensitization of the Rh-negative mother by binding fetal Rh-positive cells without crossing over to harm the fetus."
+        },
+        {
+            q: "145. Condyloma lata is a feature of:",
+            options: ["Primary syphilis", "Secondary syphilis", "Tertiary syphilis", "HPV infection"],
+            answer: 1,
+            explanation: "Condylomata lata are smooth, moist, flat lesions seen in secondary syphilis (unlike condylomata acuminata which are warty HPV lesions)."
+        },
+        {
+            q: "146. The hormone released in darkness is:",
+            options: ["Melatonin", "Cortisol", "Serotonin", "Dopamine"],
+            answer: 0,
+            explanation: "Melatonin is produced by the pineal gland primarily during the dark phase of the day to regulate the sleep-wake cycle."
+        },
+        {
+            q: "147. A patient presents with a parotid gland-related issue. Which cranial nerve is primarily involved in its parasympathetic innervation?",
+            options: ["Facial nerve", "Glossopharyngeal nerve", "Vagus nerve", "Trigeminal nerve"],
+            answer: 1,
+            explanation: "The glossopharyngeal nerve (CN IX) provides preganglionic parasympathetic fibers to the otic ganglion, which supplies the parotid gland."
+        },
+        {
+            q: "148. Preganglionic parasympathetic fibers destined for the parotid gland travel through which pathway?",
+            options: ["Facial nerve (via greater petrosal nerve)", "Vagus nerve", "Glossopharyngeal nerve only", "Hypoglossal nerve"],
+            answer: 0,
+            explanation: "(Note: based on your specific provided text notes; clinically, CN IX via the lesser petrosal nerve is the primary path, but follow your curriculum)."
+        },
+        {
+            q: "149. Pleomorphic adenoma (benign mixed tumor of salivary gland) histopathology shows:",
+            options: ["Purely epithelial cells", "Purely myxoid stroma", "Mixed epithelial and mesenchymal components", "Squamous metaplasia only"],
+            answer: 2,
+            explanation: "Pleomorphic adenomas characteristically display a mixture of epithelial (glandular) tissue and mesenchymal (myxoid or chondroid) stroma."
+        },
+        {
+            q: "150. The pulmonary valve opens approximately at:",
+            options: ["25 mmHg", "8 mmHg", "15 mmHg", "18 mmHg"],
+            answer: 1,
+            explanation: "The pulmonary valve opens when right ventricular pressure exceeds the diastolic pressure in the pulmonary artery, which is roughly 8 mmHg."
+        },
+        {
+            q: "151. A patient had a stroke 3 months ago. Now examination shows increased tendon reflexes and spasticity on the affected side. What is the cause?",
+            options: ["Lower motor neuron lesion", "Cerebellar lesion", "Peripheral neuropathy", "Upper motor neuron lesion"],
+            answer: 3,
+            explanation: "Upper Motor Neuron (UMN) lesions initially cause flaccidity (spinal shock), but over weeks to months develop into hyperreflexia, spasticity, and an extensor plantar response (Babinski sign)."
+        },
+        {
+            q: "152. A patient has repeated episodes of forceful retching and vomiting followed by bright red blood in the vomitus. Most likely diagnosis?",
+            options: ["Peptic ulcer disease", "Esophageal varices", "Gastric carcinoma", "Mallory-Weiss tear"],
+            answer: 3,
+            explanation: "A Mallory-Weiss tear is a longitudinal mucosal laceration at the gastroesophageal junction caused by severe, forceful vomiting."
+        },
+        {
+            q: "153. A patient develops painful sensitivity to loud sounds (hyperacusis) after a facial nerve injury. Which muscle is paralyzed?",
+            options: ["Tensor tympani", "Stapedius", "Levator veli palatini", "Salpingopharyngeus"],
+            answer: 1,
+            explanation: "The stapedius muscle (innervated by CN VII) dampens the movement of the stapes. Its paralysis leads to hyperacusis."
+        },
+        {
+            q: "154. After a laparoscopic cholecystectomy with CO2 insufflation, a patient develops sudden severe dyspnea and absent breath sounds on the right side. Diagnosis?",
+            options: ["Pulmonary embolism", "Aspiration pneumonia", "Atelectasis", "Pneumothorax"],
+            answer: 3,
+            explanation: "Absent breath sounds on one side with sudden dyspnea following positive pressure ventilation or diaphragmatic irritation strongly points to a pneumothorax."
+        },
+        {
+            q: "155. A patient has a respiratory quotient (RQ) of 1.0 on metabolic testing. This indicates the primary utilization of:",
+            options: ["Proteins", "Fats", "Carbohydrates", "Ketones"],
+            answer: 2,
+            explanation: "An RQ of 1.0 indicates pure carbohydrate oxidation. Fat yields an RQ of ~0.7, and protein ~0.8."
+        },
+        {
+            q: "156. In 90% of the population, the posterior descending artery (PDA) arises from which vessel?",
+            options: ["Left anterior descending artery", "Circumflex artery", "Right coronary artery", "Left main coronary artery"],
+            answer: 2,
+            explanation: "Right-dominant circulation (where the RCA supplies the PDA and the AV node) is present in approximately 85-90% of individuals."
+        },
+        {
+            q: "157. A patient presents with 'foot drop' and cannot dorsiflex the ankle after a cast was applied tightly below the knee. Which nerve is injured?",
+            options: ["Tibial nerve", "Superficial peroneal nerve", "Common peroneal nerve", "Sciatic nerve"],
+            answer: 2,
+            explanation: "The common peroneal (fibular) nerve is highly susceptible to compression at the neck of the fibula, leading to loss of dorsiflexion (foot drop)."
+        },
+        {
+            q: "158. A fracture of the surgical neck of the humerus is most likely to injure which nerve?",
+            options: ["Radial nerve", "Ulnar nerve", "Axillary nerve", "Median nerve"],
+            answer: 2,
+            explanation: "The axillary nerve winds around the surgical neck of the humerus, making it vulnerable to fractures in this specific location."
+        },
+        {
+            q: "159. A supracondylar fracture of the humerus with anteromedial displacement of the proximal fragment classically endangers the:",
+            options: ["Radial nerve", "Ulnar nerve", "Musculocutaneous nerve", "Median nerve"],
+            answer: 3,
+            explanation: "The median nerve and brachial artery run anterior to the elbow and are frequently injured in pediatric supracondylar fractures."
+        },
+        {
+            q: "160. A patient suffers a fracture of the medial epicondyle of the humerus. Which nerve is most at risk?",
+            options: ["Radial nerve", "Ulnar nerve", "Median nerve", "Axillary nerve"],
+            answer: 1,
+            explanation: "The ulnar nerve passes directly behind the medial epicondyle (the 'funny bone') and is easily injured here."
+        },
+        {
+            q: "161. A midshaft fracture of the humerus typically results in:",
+            options: ["Ape hand", "Claw hand", "Wrist drop", "Waiters tip posture"],
+            answer: 2,
+            explanation: "The radial nerve travels in the spiral groove along the midshaft of the humerus. Injury causes paralysis of wrist extensors (wrist drop)."
+        },
+        {
+            q: "162. A patient exhibits a positive Trendelenburg sign (pelvis sags on the contralateral side when standing on one leg). Which nerve is injured?",
+            options: ["Inferior gluteal nerve", "Superior gluteal nerve", "Obturator nerve", "Femoral nerve"],
+            answer: 1,
+            explanation: "The superior gluteal nerve innervates the gluteus medius and minimus, which abduct the thigh and keep the pelvis level during walking."
+        },
+        {
+            q: "163. Following a radical mastectomy, a patient has a 'winged scapula' and cannot abduct her arm above the horizontal plane. Which nerve was injured?",
+            options: ["Thoracodorsal nerve", "Axillary nerve", "Long thoracic nerve", "Suprascapular nerve"],
+            answer: 2,
+            explanation: "The long thoracic nerve innervates the serratus anterior. Injury causes medial winging of the scapula."
+        },
+        {
+            q: "164. Erb-Duchenne palsy (Waiter's tip posture) is caused by injury to which roots of the brachial plexus?",
+            options: ["C5, C6", "C7, C8", "C8, T1", "C5, C6, C7"],
+            answer: 0,
+            explanation: "Upper trunk injury (C5, C6 roots), often from shoulder dystocia during birth, causes the arm to hang by the side, medially rotated."
+        },
+        {
+            q: "165. Klumpke palsy, presenting as a total 'claw hand', involves damage to which nerve roots?",
+            options: ["C5, C6", "C6, C7", "C8, T1", "T1, T2"],
+            answer: 2,
+            explanation: "Lower trunk injury (C8, T1), often from grabbing a branch when falling, paralyzes the intrinsic hand muscles."
+        },
+        {
+            q: "166. Carpal tunnel syndrome causes numbness in the lateral 3.5 digits due to compression of the:",
+            options: ["Ulnar nerve", "Radial nerve", "Median nerve", "Musculocutaneous nerve"],
+            answer: 2,
+            explanation: "The median nerve passes through the carpal tunnel deep to the flexor retinaculum."
+        },
+        {
+            q: "167. The phrenic nerve, which provides motor innervation to the diaphragm, arises from which spinal segments?",
+            options: ["C1, C2, C3", "C3, C4, C5", "C5, C6, C7", "T1, T2, T3"],
+            answer: 1,
+            explanation: "'C3, 4, 5 keeps the diaphragm alive.' The phrenic nerve originates primarily from the C4 cervical nerve."
+        },
+        {
+            q: "168. The inferior vena cava (IVC) pierces the diaphragm at which vertebral level?",
+            options: ["T8", "T10", "T12", "L1"],
+            answer: 0,
+            explanation: "I ate (8) ten (10) eggs at twelve (12). IVC at T8, Esophagus at T10, Aorta at T12."
+        },
+        {
+            q: "169. The esophagus passes through the diaphragm at which vertebral level?",
+            options: ["T8", "T10", "T12", "L2"],
+            answer: 1,
+            explanation: "The esophagus, along with the vagus nerve trunks, passes through the esophageal hiatus at T10."
+        },
+        {
+            q: "170. The descending aorta passes behind the diaphragm at which vertebral level?",
+            options: ["T8", "T10", "T12", "L1"],
+            answer: 2,
+            explanation: "The aorta, thoracic duct, and azygous vein pass through the aortic hiatus at T12."
+        },
+        {
+            q: "171. The left gastric artery is a direct branch of the:",
+            options: ["Superior mesenteric artery", "Inferior mesenteric artery", "Celiac trunk", "Hepatic artery proper"],
+            answer: 2,
+            explanation: "The celiac trunk (T12) gives off three main branches: Left gastric, Splenic, and Common hepatic arteries."
+        },
+        {
+            q: "172. Superior mesenteric artery (SMA) syndrome occurs when which structure is compressed between the SMA and the abdominal aorta?",
+            options: ["First part of duodenum", "Second part of duodenum", "Third part of duodenum", "Jejunum"],
+            answer: 2,
+            explanation: "The third (transverse) part of the duodenum courses horizontally between the aorta (posteriorly) and SMA (anteriorly)."
+        },
+        {
+            q: "173. The appendicular artery, which supplies the appendix, is a direct branch of the:",
+            options: ["Superior mesenteric artery", "Inferior mesenteric artery", "Ileocolic artery", "Right colic artery"],
+            answer: 2,
+            explanation: "The appendicular artery is a terminal branch of the ileocolic artery, which itself is a branch of the SMA."
+        },
+        {
+            q: "174. The middle meningeal artery enters the skull through the:",
+            options: ["Foramen rotundum", "Foramen ovale", "Foramen spinosum", "Jugular foramen"],
+            answer: 2,
+            explanation: "The middle meningeal artery enters the cranial cavity via the foramen spinosum."
+        },
+        {
+            q: "175. On a CT scan, an epidural hematoma classically appears as a:",
+            options: ["Crescent-shaped hyperdensity", "Biconvex (lens-shaped) hyperdensity", "Diffuse subarachnoid blood", "Parenchymal hypodensity"],
+            answer: 1,
+            explanation: "Epidural hematomas (arterial bleed) are restricted by dural sutures, forming a biconvex/lentiform shape."
+        },
+        {
+            q: "176. On a CT scan, a subdural hematoma classically appears as a:",
+            options: ["Crescent-shaped hyperdensity", "Biconvex hyperdensity", "Blood in the basal cisterns", "Intraventricular blood"],
+            answer: 0,
+            explanation: "Subdural hematomas (venous bleed) cross suture lines but are limited by dural reflections, forming a crescent shape."
+        },
+        {
+            q: "177. The most common cause of a spontaneous subarachnoid hemorrhage is:",
+            options: ["Rupture of bridging veins", "Rupture of a berry aneurysm", "Hypertensive microaneurysm", "Arteriovenous malformation"],
+            answer: 1,
+            explanation: "Rupture of a saccular (berry) aneurysm, typically in the anterior circle of Willis, causes 'the worst headache of my life'."
+        },
+        {
+            q: "178. Cerebrospinal fluid (CSF) is primarily produced by the:",
+            options: ["Arachnoid granulations", "Pia mater", "Choroid plexus", "Ependymal cells of the central canal"],
+            answer: 2,
+            explanation: "The choroid plexus, located within the brain ventricles, is a specialized vascular plexus that produces CSF."
+        },
+        {
+            q: "179. Cerebrospinal fluid (CSF) is reabsorbed into the venous system via the:",
+            options: ["Choroid plexus", "Arachnoid granulations", "Jugular foramen", "Cavernous sinus"],
+            answer: 1,
+            explanation: "CSF flows from the subarachnoid space into the superior sagittal sinus via the arachnoid granulations."
+        },
+        {
+            q: "180. A patient with a stroke can understand speech perfectly but can only produce slow, broken, telegraphic speech. Which area is damaged?",
+            options: ["Wernicke's area", "Broca's area", "Arcuate fasciculus", "Primary motor cortex"],
+            answer: 1,
+            explanation: "Broca's aphasia (expressive aphasia) results from damage to the inferior frontal gyrus. Comprehension is intact."
+        },
+        {
+            q: "181. A patient speaks fluently, but the words make no sense ('word salad'), and they cannot understand instructions. Which area is damaged?",
+            options: ["Wernicke's area", "Broca's area", "Angular gyrus", "Cerebellum"],
+            answer: 0,
+            explanation: "Wernicke's aphasia (receptive aphasia) is caused by damage to the superior temporal gyrus."
+        },
+        {
+            q: "182. Parkinson's disease is characterized by the degeneration of dopaminergic neurons primarily in the:",
+            options: ["Subthalamic nucleus", "Caudate nucleus", "Substantia nigra pars compacta", "Globus pallidus"],
+            answer: 2,
+            explanation: "Loss of dopamine from the substantia nigra leads to the classic resting tremor, rigidity, and bradykinesia."
+        },
+        {
+            q: "183. Huntington's disease is an autosomal dominant disorder caused by atrophy of the:",
+            options: ["Substantia nigra", "Caudate nucleus and putamen", "Cerebellar vermis", "Hippocampus"],
+            answer: 1,
+            explanation: "Huntington's involves CAG trinucleotide repeats leading to severe atrophy of the striatum (caudate + putamen)."
+        },
+        {
+            q: "184. A lacunar stroke resulting in contralateral hemiballismus (wild, flinging movements of the limbs) involves damage to the:",
+            options: ["Substantia nigra", "Subthalamic nucleus", "Thalamus", "Internal capsule"],
+            answer: 1,
+            explanation: "The subthalamic nucleus normally inhibits the thalamus. Its destruction releases this inhibition, causing hemiballismus."
+        },
+        {
+            q: "185. Bilateral lesions of the amygdala result in hyperorality, hypersexuality, and disinhibited behavior. This is known as:",
+            options: ["Korsakoff syndrome", "Kluver-Bucy syndrome", "Gerstmann syndrome", "Weber syndrome"],
+            answer: 1,
+            explanation: "Kluver-Bucy syndrome is classically associated with HSV-1 encephalitis affecting the bilateral temporal lobes (amygdala)."
+        },
+        {
+            q: "186. The primary function of the hippocampus is:",
+            options: ["Motor coordination", "Emotional regulation", "Formation of new memories (anterograde)", "Auditory processing"],
+            answer: 2,
+            explanation: "The hippocampus is vital for consolidating short-term memory into long-term memory. Damage causes anterograde amnesia."
+        },
+        {
+            q: "187. The ventral posterolateral (VPL) nucleus of the thalamus relays:",
+            options: ["Visual information", "Auditory information", "Facial sensation and taste", "Pain, temperature, and touch from the body"],
+            answer: 3,
+            explanation: "The VPL receives inputs from the spinothalamic tract and dorsal columns, relaying somatic sensation from the body to the cortex."
+        },
+        {
+            q: "188. The ventral posteromedial (VPM) nucleus of the thalamus relays:",
+            options: ["Sensation from the face and taste", "Sensation from the lower limbs", "Visual information", "Motor feedback from cerebellum"],
+            answer: 0,
+            explanation: "The VPM receives inputs from the trigeminal pathway (face sensation) and the gustatory pathway (taste)."
+        },
+        {
+            q: "189. The lateral geniculate nucleus (LGN) of the thalamus is a critical relay station for:",
+            options: ["Hearing", "Vision", "Proprioception", "Olfaction"],
+            answer: 1,
+            explanation: "'Lateral = Light'. The LGN processes visual information from the optic tract before sending it to the occipital lobe."
+        },
+        {
+            q: "190. The medial geniculate nucleus (MGN) of the thalamus is a critical relay station for:",
+            options: ["Hearing", "Vision", "Smell", "Touch"],
+            answer: 0,
+            explanation: "'Medial = Music'. The MGN processes auditory information from the inferior colliculus."
+        },
+        {
+            q: "191. Antidiuretic hormone (ADH/Vasopressin) is primarily synthesized in the:",
+            options: ["Posterior pituitary", "Anterior pituitary", "Supraoptic nucleus of the hypothalamus", "Paraventricular nucleus of the hypothalamus"],
+            answer: 2,
+            explanation: "While stored and released from the posterior pituitary, ADH is synthesized in the supraoptic nucleus of the hypothalamus."
+        },
+        {
+            q: "192. Oxytocin is primarily synthesized in the:",
+            options: ["Posterior pituitary", "Anterior pituitary", "Supraoptic nucleus", "Paraventricular nucleus of the hypothalamus"],
+            answer: 3,
+            explanation: "Oxytocin, responsible for uterine contractions and milk letdown, is synthesized mainly in the paraventricular nucleus."
+        },
+        {
+            q: "193. The body's master circadian clock, which regulates the sleep-wake cycle based on light input, is the:",
+            options: ["Pineal gland", "Suprachiasmatic nucleus", "Ventromedial nucleus", "Arcuate nucleus"],
+            answer: 1,
+            explanation: "The Suprachiasmatic nucleus (SCN) receives light input from the retina to regulate circadian rhythms."
+        },
+        {
+            q: "194. Destruction of the ventromedial nucleus of the hypothalamus results in:",
+            options: ["Severe anorexia", "Hyperphagia and severe obesity", "Diabetes insipidus", "Loss of temperature regulation"],
+            answer: 1,
+            explanation: "The ventromedial nucleus is the satiety center. Its destruction removes the feeling of fullness, leading to massive overeating."
+        },
+        {
+            q: "195. Destruction of the lateral nucleus of the hypothalamus results in:",
+            options: ["Hyperphagia", "Starvation and anorexia", "Hyperthermia", "Insomnia"],
+            answer: 1,
+            explanation: "The lateral nucleus is the hunger/feeding center. Destruction leads to a lack of desire to eat."
+        },
+        {
+            q: "196. The anterior hypothalamus acts as the body's cooling center. It primarily mediates heat loss through:",
+            options: ["Sympathetic activation", "Parasympathetic activation", "Shivering", "Vasoconstriction"],
+            answer: 1,
+            explanation: "The anterior hypothalamus senses heat and triggers parasympathetic responses like sweating and vasodilation to cool the body."
+        },
+        {
+            q: "197. The posterior hypothalamus acts as the body's heating center. It primarily mediates heat conservation through:",
+            options: ["Parasympathetic activation", "Sympathetic activation", "Sweating", "Vasodilation"],
+            answer: 1,
+            explanation: "The posterior hypothalamus senses cold and triggers sympathetic responses like shivering and vasoconstriction."
+        },
+        {
+            q: "198. During an infection, fever is primarily mediated by which endogenous pyrogen acting on the hypothalamus?",
+            options: ["Interleukin-1 (IL-1)", "Interleukin-10 (IL-10)", "TGF-beta", "Histamine"],
+            answer: 0,
+            explanation: "Macrophages release IL-1 and TNF, which cross the blood-brain barrier and stimulate PGE2 production in the hypothalamus, raising the temperature set point."
+        },
+        {
+            q: "199. A complete transection of the spinal cord at C2 will result in:",
+            options: ["Paraplegia", "Hemiplegia", "Quadriplegia and respiratory arrest", "Spasticity of lower limbs only"],
+            answer: 2,
+            explanation: "A high cervical lesion above C3 disconnects the brain from the phrenic nerves, causing respiratory paralysis and quadriplegia."
+        },
+        {
+            q: "200. Brown-Séquard syndrome (hemisection of the spinal cord) causes:",
+            options: ["Bilateral loss of all sensation", "Ipsilateral loss of pain/temperature, contralateral loss of motor function", "Ipsilateral loss of motor function and fine touch, contralateral loss of pain/temperature", "Contralateral loss of motor function and fine touch"],
+            answer: 2,
+            explanation: "The corticospinal tract and dorsal columns cross in the medulla (ipsilateral signs), while the spinothalamic tract crosses in the spinal cord immediately upon entry (contralateral signs)."
+        }
+    ];
+
+    // --- APP LOGIC ---
+    let currentIndex = 0;
+    let score = 0;
+    // Keep track of user's answers so they can navigate back and forth
+    const userAnswers = new Array(questions.length).fill(null);
+
+    // DOM Elements
+    const questionText = document.getElementById('question-text');
+    const optionsContainer = document.getElementById('options-container');
+    const explanationBox = document.getElementById('explanation-box');
+    const explanationText = document.getElementById('explanation-text');
+    const prevBtn = document.getElementById('prev-btn');
+    const nextBtn = document.getElementById('next-btn');
+    const progressBar = document.getElementById('progress-bar');
+    const questionCount = document.getElementById('question-count');
+    const scoreTracker = document.getElementById('score-tracker');
+    
+    const quizContainer = document.getElementById('quiz-container');
+    const resultsContainer = document.getElementById('results-container');
+    const finalScoreText = document.getElementById('final-score');
+
+    function renderQuestion() {
+        const q = questions[currentIndex];
+        const isAnswered = userAnswers[currentIndex] !== null;
+        
+        // Update Header
+        questionCount.textContent = `Question ${currentIndex + 1} of ${questions.length}`;
+        progressBar.style.width = `${((currentIndex + 1) / questions.length) * 100}%`;
+        
+        // Render Text
+        questionText.textContent = q.q;
+        optionsContainer.innerHTML = '';
+        
+        // Hide Explanation initially
+        explanationBox.classList.remove('show');
+
+        // Render Options
+        q.options.forEach((opt, index) => {
+            const btn = document.createElement('button');
+            btn.className = 'option-btn';
+            btn.textContent = opt;
+            
+            if (isAnswered) {
+                btn.disabled = true;
+                // If this is the option the user picked
+                if (userAnswers[currentIndex] === index) {
+                    if (index === q.answer) {
+                        btn.classList.add('correct');
+                    } else {
+                        btn.classList.add('incorrect');
+                    }
+                }
+                // Always highlight the actual correct answer if they got it wrong
+                if (index === q.answer) {
+                    btn.classList.add('correct');
+                }
+            } else {
+                btn.onclick = () => selectAnswer(index);
+            }
+            
+            optionsContainer.appendChild(btn);
+        });
+
+        // Manage Controls & Explanation
+        prevBtn.disabled = currentIndex === 0;
+        
+        if (isAnswered) {
+            explanationText.textContent = q.explanation;
+            explanationBox.classList.add('show');
+            nextBtn.style.display = 'inline-block';
+            nextBtn.textContent = (currentIndex === questions.length - 1) ? 'See Results' : 'Next Question';
+        } else {
+            nextBtn.style.display = 'none';
+        }
+    }
+
+    function selectAnswer(selectedIndex) {
+        const q = questions[currentIndex];
+        userAnswers[currentIndex] = selectedIndex;
+
+        if (selectedIndex === q.answer) {
+            score++;
+            scoreTracker.textContent = `Score: ${score}`;
+        }
+        
+        // Re-render to show correct/incorrect states immediately
+        renderQuestion();
+    }
+
+    function prevQuestion() {
+        if (currentIndex > 0) {
+            currentIndex--;
+            renderQuestion();
+        }
+    }
+
+    function nextQuestion() {
+        if (currentIndex < questions.length - 1) {
+            currentIndex++;
+            renderQuestion();
+        } else {
+            showResults();
+        }
+    }
+
+    function showResults() {
+        quizContainer.style.display = 'none';
+        resultsContainer.style.display = 'block';
+        finalScoreText.textContent = `${score} / ${questions.length}`;
+    }
+
+    // Initialize the app
+    renderQuestion();
+</script>
+
+</body>
+</html>
